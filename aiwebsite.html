@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MoodForge — calm, clear, effective mood-driven recommendations</title>
+
+<!-- Fonts: modern + comic accent -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Space+Grotesk:wght@400;600;700&family=Comic+Neue:wght@300;400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg-a:#071028; --bg-b:#08121b;
+    --accent: #7C3AED;
+    --muted: #9aa0a6;
+    --card-radius:14px;
+    --panel-width:460px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;background:linear-gradient(180deg,var(--bg-a),var(--bg-b));color:#eef6ff;overflow-x:hidden}
+  .site{max-width:1200px;margin:18px auto;padding:18px}
+  /* header */
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;gap:12px;align-items:center}
+  .logo{
+    width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,#222,#444);
+    display:flex;align-items:center;justify-content:center;font-family:"Space Grotesk";font-weight:700;font-size:20px;color:#fff;box-shadow:0 12px 34px rgba(0,0,0,0.6);
+  }
+  .title{font-family:"Space Grotesk";font-size:20px;margin:0}
+  .subtitle{font-family:"Comic Neue";color:var(--muted);font-size:13px;margin-top:2px}
+
+  .accent-bar{height:6px;border-radius:6px;margin-top:8px;background:linear-gradient(90deg,var(--accent),#06b6d4)}
+
+  .layout{display:grid;grid-template-columns:1fr 380px;gap:18px;margin-top:14px}
+  @media (max-width:980px){ .layout{grid-template-columns:1fr; } }
+
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:16px;border-radius:var(--card-radius);box-shadow:0 16px 48px rgba(0,0,0,0.6)}
+  h1{font-family:"Space Grotesk";font-size:28px;margin:0}
+  .muted{color:var(--muted);font-size:13px}
+
+  /* mood buttons */
+  .mood-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+  .mood-btn{
+    width:78px;height:78px;border-radius:14px;border:0;background:rgba(255,255,255,0.02);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:"Space Grotesk";font-weight:700;font-size:22px;cursor:pointer;
+    transform:translateZ(0); transition: transform .14s cubic-bezier(.2,.9,.2,1), box-shadow .14s;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+  }
+  .mood-btn:hover{transform: translateY(-8px) scale(1.02)}
+  .mood-label{font-family:"Comic Neue";font-size:12px;color:var(--muted);margin-top:6px}
+
+  /* rec list */
+  .rec-list{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .rec-item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));}
+
+  /* side panel */
+  .sidepanel{
+    position:fixed;top:0;right:calc(-1 * var(--panel-width));width:var(--panel-width);height:100vh;background:linear-gradient(180deg,#07101a,#08121b);
+    box-shadow:-36px 0 88px rgba(0,0,0,0.6);padding:18px;transition:right .36s cubic-bezier(.2,.9,.2,1);z-index:1300;overflow:auto;border-left:4px solid rgba(255,255,255,0.02)
+  }
+  .sidepanel.open{ right:0 }
+  .sidepanel h3{font-family:"Space Grotesk";margin:0;font-size:20px}
+  .action-row{display:flex;gap:8px;margin-top:12px}
+  .btn{padding:10px 12px;border-radius:10px;border:0;cursor:pointer;font-weight:700}
+  .btn.primary{background:linear-gradient(90deg,var(--accent),#06b6d4);color:#081018}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+
+  /* meme popups (stack on left-bottom) — long 15s duration */
+  .meme-stack{position:fixed;left:18px;bottom:18px;display:flex;flex-direction:column-reverse;gap:10px;z-index:1500;pointer-events:none}
+  .meme{
+    pointer-events:auto; width:360px; max-width:calc(100vw - 40px);
+    background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01));
+    padding:12px;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,0.6);font-family:"Comic Neue";color:#fff; transform:translateY(16px) scale(.98);opacity:0; animation:memeIn .22s cubic-bezier(.2,.9,.2,1) forwards;
+  }
+  .meme .meme-img{max-width:100%;border-radius:8px;margin-top:8px;display:block}
+  @keyframes memeIn{to{transform:translateY(0) scale(1);opacity:1}}
+  .meme.fadeOut{ animation:memeOut .18s ease forwards }
+  @keyframes memeOut{ to { transform:translateY(8px) scale(.98); opacity:0 } }
+
+  /* emoji 3D burst root and bubble */
+  .burst-root{position:fixed;inset:0;pointer-events:none;z-index:1600;perspective:1200px;overflow:hidden}
+  .bubble{
+    position:absolute;will-change:transform,opacity;font-size:26px;opacity:0;transform: translate3d(0,0,0) scale(.45);
+    animation:bubbleRise var(--dur,1100ms) cubic-bezier(.2,.9,.2,1) forwards;
+    text-shadow: 0 6px 18px rgba(0,0,0,0.46);
+  }
+  @keyframes bubbleRise{
+    0%{opacity:0; transform:translate3d(0,0,0) scale(.45) rotateX(0deg)}
+    12%{opacity:1; transform:translate3d(0,-6vh,120px) scale(1) rotateX(8deg)}
+    70%{opacity:1; transform:translate3d(0,-60vh,40px) scale(1.04) rotateX(32deg)}
+    100%{opacity:0; transform:translate3d(0,-120vh,-200px) scale(.82) rotateX(80deg)}
+  }
+
+  /* animated background layers */
+  .bg-anim{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+  .bg-orb{position:absolute;border-radius:50%;filter:blur(40px);opacity:0.12;mix-blend-mode:screen;transform: translateZ(0)}
+  .bg-grid{position:absolute;inset:0; background-image:radial-gradient(rgba(255,255,255,0.02) 1px, transparent 1px); background-size: 56px 56px; opacity:0.03; pointer-events:none; transform: translateZ(0)}
+
+  /* small helpers */
+  .small{font-size:13px;color:var(--muted)}
+  footer{padding:14px;text-align:center;color:var(--muted);font-family:"Comic Neue"}
+</style>
+</head>
+<body>
+  <div class="bg-anim" aria-hidden="true">
+    <!-- animated orbs (JS will set colors/positions) -->
+    <div id="orb1" class="bg-orb" style="width:520px;height:520px;left:-10%;top:-8%"></div>
+    <div id="orb2" class="bg-orb" style="width:380px;height:380px;right:-8%;top:12%"></div>
+    <div id="bgGrid" class="bg-grid"></div>
+  </div>
+
+  <div class="site" role="application">
+    <header>
+      <div class="brand">
+        <div class="logo" id="brandLogo">MF</div>
+        <div>
+          <div class="title">MoodForge</div>
+          <div class="subtitle">Mood-aware recommendations, memes & songs — calm, fast, grounded.</div>
+        </div>
+      </div>
+      <div>
+        <button id="soundToggle" class="btn ghost">🔊 Sound: On</button>
+      </div>
+    </header>
+
+    <div class="accent-bar" id="accentBar" style="margin-top:10px"></div>
+
+    <main class="layout" style="position:relative;z-index:1">
+      <section class="card">
+        <h1>MoodForge</h1>
+        <div class="muted">Click your mood — MoodForge shows memes (TFI when available), 3D emoji bursts, movie and song suggestions and a smooth 3D animated background. Popups last 15s.</div>
+
+        <div class="mood-row" id="moodRow" role="list"></div>
+
+        <div style="margin-top:14px">
+          <label class="small">Quick note</label>
+          <textarea id="note" style="width:100%;min-height:72px;margin-top:8px;padding:12px;border-radius:10px;background:rgba(0,0,0,0.18);border:1px solid rgba(255,255,255,0.03);color:#fff"></textarea>
+        </div>
+
+        <div class="rec-list" id="recList" aria-live="polite"></div>
+      </section>
+
+      <aside class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div style="font-family:'Space Grotesk';font-weight:700">Live</div>
+          <div class="small" id="moodLabel">Mood: 5 🙂</div>
+        </div>
+
+        <canvas id="miniOrb" style="width:100%;height:240px;border-radius:10px;background:transparent;margin-top:12px"></canvas>
+
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <div style="flex:1;padding:10px;border-radius:10px;background:rgba(255,255,255,0.02);text-align:center">
+            <div class="small">Avg</div><div id="avgMood">—</div>
+          </div>
+          <div style="flex:1;padding:10px;border-radius:10px;background:rgba(255,255,255,0.02);text-align:center">
+            <div class="small">Top</div><div id="topPick">—</div>
+          </div>
+        </div>
+        <div style="margin-top:12px" class="small">Side panel contains movie + song actions; trailers never autoplay.</div>
+      </aside>
+    </main>
+
+    <footer style="margin-top:18px">MoodForge — Crafted UI for quick wins • memefeed powered by Reddit (fallbacks included)</footer>
+  </div>
+
+  <!-- sidepanel -->
+  <div id="sidePanel" class="sidepanel" aria-hidden="true" role="dialog" aria-label="Picks & Actions">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <h3>Picks & Actions</h3>
+        <div id="panelMood" class="small">Mood: —</div>
+      </div>
+      <div><button id="closePanel" class="btn ghost">Close</button></div>
+    </div>
+    <div id="panelBody" style="margin-top:12px"></div>
+  </div>
+
+  <!-- meme stack + burst root -->
+  <div id="memeStack" class="meme-stack" aria-hidden="false"></div>
+  <div id="burstRoot" class="burst-root" aria-hidden="true"></div>
+
+<script>
+/* ============================
+   MoodForge: single-file logic
+   - Real meme images from Reddit public JSON (best-effort; CORS may block)
+   - Meme popups last 15s (15000ms)
+   - Song popups (Spotify search links) last 15s
+   - 3D emoji burst (CSS animations) across entire screen
+   - Animated background orbs update per mood colors
+   ============================ */
+
+const MOOD_CONFIG = {
+  1: { name:'Very sad', colorA:'#0b2030', colorB:'#1a1e2f', emojis:['😭','😢','☔️'], picks:['Dangal','Drishyam','Dear Zindagi'], songs:['Agar Tum Saath Ho - Arijit Singh','Kuja Kuja - (folk)'], tfiLines:[
+        "TFI: \"Kabhi kabhi gussa bhi zaroori hota hai.\"",
+        "TFI: \"Bas ek baar sahi kar do, yaar.\""
+      ] },
+  2: { name:'Sad', colorA:'#0b1a2a', colorB:'#342a34', emojis:['😟','🥺','🫧'], picks:['Piku','U-Turn (Tamil)'], songs:['Phir Le Aaya Dil - Rekha Bhardwaj','Kun Faya Kun - A.R.Rahman'], tfiLines:[
+        "TFI: \"Kameez ka button khula toh kya hua?\""
+      ] },
+  3: { name:'Down', colorA:'#101522', colorB:'#223045', emojis:['😐','😞','😓'], picks:['Chef','The Lunchbox'], songs:['Yun Hi - Ankit Tiwari'], tfiLines:[
+        "TFI: \"Deadline se dosti nahi hoti\""
+      ] },
+  4: { name:'Neutral', colorA:'#0b1230', colorB:'#0f3a4a', emojis:['😶','😌','☕️'], picks:['About Time','Oh My Kadavule'], songs:['The Night We Met - Lord Huron'], tfiLines:[
+        "TFI: \"Bas thoda sa shaant raho.\""
+      ] },
+  5: { name:'Okay', colorA:'#0f2f2f', colorB:'#2aa58f', emojis:['🙂','😊','👍'], picks:['3 Idiots','Zindagi Na Milegi Dobara'], songs:['Sunflower - Post Malone'], tfiLines:[
+        "TFI: \"Chalo theek hai, kar lete hain.\""
+      ] },
+  6: { name:'Happy', colorA:'#12343b', colorB:'#6ee7b7', emojis:['😄','😁','🎉'], picks:['RRR','KGF: Chapter 2'], songs:['Naatu Naatu - RRR'], tfiLines:[
+        "TFI: \"Party shuru!\""
+      ] },
+  7: { name:'Ecstatic', colorA:'#0f2530', colorB:'#8affc1', emojis:['🤩','🥳','✨'], picks:['Brahmastra','Vikram','Pushpa'], songs:['Kesariya - Arijit Singh'], tfiLines:[
+        "TFI: \"Ek dum bindaas!\""
+      ] }
+};
+
+let selectedMood = 5;
+let soundEnabled = true;
+
+/* DOM refs */
+const moodRow = document.getElementById('moodRow');
+const recList = document.getElementById('recList');
+const moodLabel = document.getElementById('moodLabel');
+const topPick = document.getElementById('topPick');
+const panel = document.getElementById('sidePanel');
+const panelBody = document.getElementById('panelBody');
+const panelMood = document.getElementById('panelMood');
+const closePanelBtn = document.getElementById('closePanel');
+const memeStack = document.getElementById('memeStack');
+const burstRoot = document.getElementById('burstRoot');
+const orb1 = document.getElementById('orb1');
+const orb2 = document.getElementById('orb2');
+const accentBar = document.getElementById('accentBar');
+const miniOrbCanvas = document.getElementById('miniOrb');
+const brandLogo = document.getElementById('brandLogo');
+
+/* Render mood buttons */
+function renderMoodButtons(){
+  moodRow.innerHTML = '';
+  for (let i=1;i<=7;i++){
+    const b = document.createElement('button');
+    b.className = 'mood-btn';
+    b.innerHTML = `<div style="font-size:28px">${emojiFor(i)}</div><div class="mood-label">${MOOD_CONFIG[i].name.split(' ')[0]}</div>`;
+    b.onclick = ()=> onMoodClick(i);
+    moodRow.appendChild(b);
+  }
+}
+
+/* On mood click: set colors, start animations, show popups, open panel */
+function onMoodClick(i){
+  selectedMood = i;
+  applyMoodColors(i);
+  updateSideRecList();
+  openPanel(i);
+  // show meme (15s)
+  showMemeForMood(i, 15000);
+  // show song recommendation popup (15s)
+  showSongPopupForMood(i, 15000);
+  // big 3D emoji burst
+  emojiBurst3D(i);
+  // sound confirmation
+  playConfirmTone();
+  updateMoodLabel();
+}
+
+/* Set theme colors and animate orbs */
+function applyMoodColors(i){
+  const cfg = MOOD_CONFIG[i];
+  // accent gradient
+  const g = `linear-gradient(90deg, ${cfg.colorA}, ${cfg.colorB})`;
+  document.documentElement.style.setProperty('--accent', cfg.colorA);
+  accentBar.style.background = `linear-gradient(90deg, ${cfg.colorB}, ${cfg.colorA})`;
+  // set orb colors
+  orb1.style.background = `radial-gradient(circle at 35% 30%, ${cfg.colorB}, transparent 40%)`;
+  orb1.style.transition = 'all 700ms ease';
+  orb2.style.background = `radial-gradient(circle at 60% 65%, ${cfg.colorA}, transparent 40%)`;
+  orb2.style.transition = 'all 700ms ease';
+  // brand color tweak
+  brandLogo.style.background = `linear-gradient(135deg, ${cfg.colorA}, ${cfg.colorB})`;
+}
+
+/* Update small UI */
+function updateMoodLabel(){ moodLabel.innerText = `Mood: ${selectedMood} ${emojiFor(selectedMood)}`; }
+
+/* side panel: build content (no autoplay trailers) */
+function openPanel(mood){
+  panel.classList.add('open');
+  panel.setAttribute('aria-hidden','false');
+  panelBody.innerHTML = '';
+  panelMood.innerText = `${mood} — ${MOOD_CONFIG[mood].name}`;
+
+  // WATCH block (static thumbnail + YouTube search)
+  const watch = document.createElement('div'); watch.className = 'player-block';
+  watch.innerHTML = `<div style="font-weight:800">Watch</div><div class="muted" style="margin-top:6px">Trailers open on YouTube (you control playback).</div>`;
+  const pick = MOOD_CONFIG[mood].picks[0];
+  if (pick){
+    const pRow = document.createElement('div'); pRow.style.display='flex'; pRow.style.alignItems='center'; pRow.style.gap='10px';
+    const thumb = document.createElement('div'); thumb.style.width='96px'; thumb.style.height='56px'; thumb.style.borderRadius='8px'; thumb.style.display='flex'; thumb.style.alignItems='center'; thumb.style.justifyContent='center'; thumb.style.background='linear-gradient(90deg,#333,#555)'; thumb.style.fontWeight='800'; thumb.innerText = pick.split(' ').slice(0,2).join(' ');
+    const info = document.createElement('div'); info.innerHTML = `<strong>${pick}</strong><div class="muted">Click below to open YouTube (search results)</div>`;
+    pRow.appendChild(thumb); pRow.appendChild(info); watch.appendChild(pRow);
+    const btn = document.createElement('button'); btn.className='btn primary'; btn.textContent='Open Trailer (YouTube)'; btn.style.marginTop='10px';
+    btn.onclick = ()=> window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(pick + ' official trailer')}`, '_blank');
+    watch.appendChild(btn);
+  } else {
+    const n = document.createElement('div'); n.className='muted'; n.style.marginTop='8px'; n.innerText='No pick';
+    watch.appendChild(n);
+  }
+  panelBody.appendChild(watch);
+
+  // LISTEN block (spotify links)
+  const listen = document.createElement('div'); listen.className='player-block';
+  listen.innerHTML = `<div style="font-weight:800">Listen</div><div class="muted" style="margin-top:6px">Open on Spotify — previews may require Spotify account.</div>`;
+  const songs = MOOD_CONFIG[mood].songs || [];
+  songs.forEach(s => {
+    const row = document.createElement('div'); row.style.display='flex'; row.style.justifyContent='space-between'; row.style.alignItems='center'; row.style.marginTop='8px';
+    row.innerHTML = `<div><strong>${s}</strong></div>`;
+    const a = document.createElement('a'); a.className='btn ghost'; a.textContent='Spotify'; a.href = `https://open.spotify.com/search/${encodeURIComponent(s)}`; a.target='_blank';
+    row.appendChild(a); listen.appendChild(row);
+  });
+  panelBody.appendChild(listen);
+
+  // Quotes / quick actions
+  const meta = document.createElement('div'); meta.className='player-block';
+  meta.innerHTML = `<div style="font-weight:800">Quick</div><div class="muted" style="margin-top:6px">Quote & TFI lines</div>`;
+  const q = MOOD_CONFIG[mood].tfiLines && MOOD_CONFIG[mood].tfiLines[0];
+  const qEl = document.createElement('div'); qEl.className='muted'; qEl.style.marginTop='8px'; qEl.innerHTML = `<strong>TFI:</strong> ${q || '—'}`;
+  meta.appendChild(qEl);
+  panelBody.appendChild(meta);
+}
+
+/* close panel wiring */
+closePanelBtn.addEventListener('click', ()=> { panel.classList.remove('open'); panel.setAttribute('aria-hidden','true'); });
+
+/* rec list left column */
+function updateSideRecList(){
+  recList.innerHTML = '';
+  const choices = MOOD_CONFIG[selectedMood].picks || [];
+  choices.forEach(title => {
+    const it = document.createElement('div'); it.className = 'rec-item';
+    const left = document.createElement('div'); left.innerHTML = `<strong>${title}</strong><div class="muted">YouTube • OTT</div>`;
+    const right = document.createElement('div');
+    const w = document.createElement('button'); w.className='btn ghost'; w.textContent='Watch'; w.onclick = ()=> window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(title+' official trailer')}`, '_blank');
+    const s = document.createElement('a'); s.className='btn primary'; s.textContent='Spotify'; s.href = `https://open.spotify.com/search/${encodeURIComponent(title)}`; s.target='_blank';
+    right.appendChild(w); right.appendChild(s);
+    it.appendChild(left); it.appendChild(right); recList.appendChild(it);
+  });
+  topPick.innerText = (choices[0] || '—');
+}
+
+/* -----------------------
+   Meme fetching & popups
+   - attempts Reddit public JSON endpoints for images
+   - chooses TFI posts when available (title contains 'TFI' or author matches likely name)
+   - popups last for POP_DURATION ms (15s typically)
+   ----------------------- */
+const SUBS = ['IndianDankMemes','indiameme','memes'];
+let redditQueue = []; // {title, author, img, link, srcSub}
+
+async function fetchRedditForSub(sub){
+  const url = `https://www.reddit.com/r/${sub}/top.json?limit=20&t=day`;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('reddit response not ok');
+    const j = await r.json();
+    const items = (j.data && j.data.children) || [];
+    const results = items.map(c => {
+      const d = c.data || {};
+      let img = null;
+      if (d.preview && d.preview.images && d.preview.images[0] && d.preview.images[0].source) img = d.preview.images[0].source.url;
+      else if (d.url && /\.(jpg|jpeg|png|gif)$/i.test(d.url)) img = d.url;
+      if (img) img = img.replace(/&amp;/g,'&');
+      return { title:d.title, author:d.author, img, link:`https://reddit.com${d.permalink}`, srcSub:sub };
+    }).filter(x => x.title);
+    return results;
+  } catch(e){
+    console.warn('Reddit fetch fail', sub, e);
+    return [];
+  }
+}
+
+/* prime: fetch memes from all subs and fill queue */
+async function primeMemeQueue(){
+  let all = [];
+  for (const s of SUBS){
+    const list = await fetchRedditForSub(s);
+    all = all.concat(list);
+  }
+  // shuffle & push
+  shuffleArray(all);
+  redditQueue = redditQueue.concat(all);
+  // fallbacks if empty
+  if (!redditQueue.length) {
+    redditQueue.push({title:'TFI placeholder meme', author:'TFI', img:null, link:'https://www.youtube.com/results?search_query=the+frustrated+indian', srcSub:'local'});
+  }
+}
+primeMemeQueue();
+setInterval(primeMemeQueue, 1000 * 60 * 4); // refetch every 4 minutes
+
+/* Choose a meme preferring TFI if possible */
+function pickMemePreferTFI(){
+  // try to find a TFI-like post in queue
+  for (let i=0;i<redditQueue.length;i++){
+    const post = redditQueue[i];
+    if (!post) continue;
+    const title = (post.title||'').toLowerCase();
+    if (title.includes('tfi') || title.includes('the frustrated indian') || post.author && post.author.toLowerCase().includes('tfi')) {
+      // remove and return
+      redditQueue.splice(i,1);
+      return post;
+    }
+  }
+  // else pop first
+  return redditQueue.shift() || {title:'No meme available', author:'system', img:null, link:''};
+}
+
+/* display meme popup for a mood with specified duration (ms) */
+function showMemeForMood(mood, POP_DURATION = 15000){
+  // Attempt to pick a reddit meme (prefer TFI), else fallback to TFI-lines from mood config
+  let post = pickMemePreferTFI();
+  if (!post || (!post.img && (!post.title || post.title.length < 6))) {
+    // fallback to mood's TFI lines
+    const lines = MOOD_CONFIG[mood].tfiLines || [];
+    const msg = lines.length ? lines[Math.floor(Math.random()*lines.length)] : (MOOD_CONFIG[mood].name + ' — hang in there');
+    post = { title: msg, author:'TFI', img:null, link:'' };
+  }
+  // Build popup
+  const el = document.createElement('div'); el.className = 'meme';
+  el.innerHTML = `<div style="font-weight:800">${escapeHtml(post.title)}</div><div class="muted" style="margin-top:6px">by ${escapeHtml(post.author || post.srcSub || 'source')}</div>`;
+  if (post.img) {
+    const im = document.createElement('img'); im.className = 'meme-img'; im.src = post.img; im.alt = post.title || 'meme';
+    // clicking image opens source
+    im.style.cursor = 'pointer'; im.onclick = ()=> { if (post.link) window.open(post.link, '_blank'); };
+    el.appendChild(im);
+  } else if (post.link) {
+    // show link if no image
+    const a = document.createElement('div'); a.style.marginTop='8px'; a.innerHTML = `<a href="${post.link}" target="_blank" class="muted">Open source</a>`; el.appendChild(a);
+  }
+  memeStack.appendChild(el);
+  // remove after POP_DURATION
+  setTimeout(()=> { el.classList.add('fadeOut'); }, Math.max(POP_DURATION - 400, 100)); // start fade slightly before end
+  setTimeout(()=> { try{ el.remove(); }catch(e){} }, POP_DURATION + 100);
+}
+
+/* Song recommendation popup (15s): shows title and Spotify search link */
+function showSongPopupForMood(mood, DURATION = 15000){
+  const songs = MOOD_CONFIG[mood].songs || [];
+  const pick = songs.length ? songs[Math.floor(Math.random()*songs.length)] : (`MoodForge Mix for ${MOOD_CONFIG[mood].name}`);
+  const el = document.createElement('div'); el.className = 'meme';
+  el.innerHTML = `<div style="font-weight:800">Song pick</div><div style="margin-top:6px">${escapeHtml(pick)}</div><div style="margin-top:8px"><a href="https://open.spotify.com/search/${encodeURIComponent(pick)}" target="_blank" class="muted">Open on Spotify</a></div>`;
+  memeStack.appendChild(el);
+  setTimeout(()=> el.classList.add('fadeOut'), Math.max(DURATION - 400, 100));
+  setTimeout(()=> { try{ el.remove(); }catch(e){} }, DURATION + 100);
+}
+
+/* quickly show a tiny text meme (very fast) - useful for auto cadence */
+function quickTinyMeme(text, duration=9000){
+  const el = document.createElement('div'); el.className='meme';
+  el.style.width='260px';
+  el.innerHTML = `<div style="font-weight:800">${escapeHtml(text)}</div>`;
+  memeStack.appendChild(el);
+  setTimeout(()=> el.classList.add('fadeOut'), Math.max(duration - 400, 100));
+  setTimeout(()=> { try{ el.remove(); }catch(e){} }, duration + 120);
+}
+
+/* -----------------------------
+   Emoji 3D burst: heavier, smoother
+   - uses CSS animation bubbleRise with translateZ to create depth
+   ----------------------------- */
+function emojiBurst3D(mood){
+  const set = (MOOD_CONFIG[mood] && MOOD_CONFIG[mood].emojis) || ['✨','🎉'];
+  const COUNT = 56;
+  for (let i=0;i<COUNT;i++){
+    const b = document.createElement('div'); b.className='bubble';
+    const dur = 800 + Math.round(Math.random()*900);
+    b.style.setProperty('--dur', dur + 'ms');
+    b.textContent = set[Math.floor(Math.random()*set.length)];
+    // randomized start X across screen (some coming from sides)
+    const startX = Math.random() * window.innerWidth;
+    const startY = window.innerHeight - (Math.random()*60 + 8);
+    b.style.left = startX + 'px'; b.style.top = startY + 'px';
+    // random translateZ start to give depth variation
+    const size = 18 + Math.round(Math.random()*62);
+    b.style.fontSize = size + 'px';
+    const delay = Math.random() * 200;
+    b.style.animationDelay = delay + 'ms';
+    // slight rotation and 3d tilt via transform-origin
+    b.style.transformOrigin = ((Math.random()*100)|0) + '% ' + ((Math.random()*100)|0) + '%';
+    burstRoot.appendChild(b);
+    // cleanup
+    setTimeout(()=> { try{ b.remove(); }catch(e){} }, dur + delay + 240);
+  }
+}
+
+/* -----------------------------
+   Background moving orbs: smooth sinusoidal motion (requestAnimationFrame)
+   ----------------------------- */
+let orbTime0 = performance.now();
+function animateOrbs(now){
+  const t = (now - orbTime0) / 1000;
+  // positions oscillate
+  const o1x = -8 + Math.sin(t * 0.38) * 6;
+  const o1y = -6 + Math.cos(t * 0.2) * 4;
+  orb1.style.left = o1x + '%';
+  orb1.style.top = o1y + '%';
+  const o2x = 82 + Math.cos(t * 0.44) * 6;
+  const o2y = 12 + Math.sin(t * 0.26) * 4;
+  orb2.style.right = (100 - o2x) + '%';
+  orb2.style.top = o2y + '%';
+  requestAnimationFrame(animateOrbs);
+}
+requestAnimationFrame(animateOrbs);
+
+/* -----------------------------
+   Automated cadence:
+   - show a meme automatically every 18-28s (longer frequency to avoid spam)
+   - show a song popup every ~35-55s
+   ----------------------------- */
+setInterval(()=> {
+  // try to show a meme if there are queued Reddit memes, else use mood TFI lines
+  if (redditQueue && redditQueue.length > 0) showMemeForMood(selectedMood, 15000);
+  else showMemeForMood(selectedMood, 15000);
+}, 18000 + Math.random()*10000);
+
+setInterval(()=> {
+  showSongPopupForMood(selectedMood, 15000);
+}, 35000 + Math.random()*20000);
+
+/* -----------------------------
+   Small audio: confirm tone & subtle cursor blip
+   ----------------------------- */
+let audioCtx = null;
+function ensureAudioCtx(){ if (audioCtx) return audioCtx; try{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') document.addEventListener('click', ()=> audioCtx.resume().catch(()=>{}), { once:true }); return audioCtx; }catch(e){ audioCtx=null; return null; } }
+
+let lastMove = 0;
+window.addEventListener('mousemove', ()=>{
+  if (!soundEnabled) return;
+  const now = Date.now(); if (now - lastMove < 120) return; lastMove = now;
+  const ctx = ensureAudioCtx(); if (!ctx) return;
+  const osc = ctx.createOscillator(); const g = ctx.createGain();
+  osc.type = (selectedMood>=6)?'square':(selectedMood<=2)?'sine':'triangle';
+  osc.frequency.value = 520 + (selectedMood - 1) * 40 + (Math.random()*18 - 9);
+  g.gain.value = (selectedMood<=2?0.0009:(selectedMood>=6?0.002:0.0012));
+  osc.connect(g); g.connect(ctx.destination);
+  const t = ctx.currentTime; g.gain.setValueAtTime(g.gain.value,t); g.gain.exponentialRampToValueAtTime(0.00001,t+0.06);
+  osc.start(t); osc.stop(t+0.07);
+}, { passive:true });
+
+function playConfirmTone(){
+  if (!soundEnabled) return;
+  const ctx = ensureAudioCtx(); if (!ctx) return;
+  const o = ctx.createOscillator(); const g = ctx.createGain();
+  o.type='triangle'; o.frequency.value = 640 + selectedMood * 10; g.gain.value = 0.03;
+  o.connect(g); g.connect(ctx.destination); const t = ctx.currentTime;
+  g.gain.setValueAtTime(g.gain.value,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+  o.start(t); o.stop(t+0.2);
+}
+
+/* -----------------------------
+   utility functions & init
+   ----------------------------- */
+function emojiFor(i){ return ({1:'😭',2:'😢',3:'😟',4:'😐',5:'🙂',6:'😄',7:'🤩'})[i] }
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function shuffleArray(a){ for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
+
+/* initial render */
+renderMoodButtons();
+applyMoodColors(selectedMood);
+updateSideRecList();
+updateMoodLabel();
+
+/* small mini orb canvas */
+const miniCtx = miniOrbCanvas.getContext('2d');
+function resizeMini(){ const dpr = window.devicePixelRatio || 1; miniOrbCanvas.width = miniOrbCanvas.clientWidth * dpr; miniOrbCanvas.height = miniOrbCanvas.clientHeight * dpr; miniCtx.setTransform(dpr,0,0,dpr,0,0); }
+window.addEventListener('resize', resizeMini); resizeMini();
+let miniT0 = performance.now();
+function drawMini(now){
+  const t = (now - miniT0)/1000;
+  const w = miniOrbCanvas.clientWidth, h = miniOrbCanvas.clientHeight;
+  miniCtx.clearRect(0,0,w,h);
+  miniCtx.beginPath();
+  miniCtx.arc(w/2, h/2, 36 + 6*Math.sin(t*1.7), 0, Math.PI*2);
+  miniCtx.fillStyle = 'rgba(255,255,255,0.03)';
+  miniCtx.fill();
+  requestAnimationFrame(drawMini);
+}
+requestAnimationFrame(drawMini);
+
+/* sound toggle */
+document.getElementById('soundToggle').addEventListener('click', (e)=>{
+  soundEnabled = !soundEnabled;
+  e.currentTarget.textContent = soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
+});
+
+/* click anywhere will prime audio context for playback */
+document.addEventListener('click', ()=> { try{ ensureAudioCtx(); }catch(e){} }, { once:true });
+
+/* expose debug helpers for convenience (open dev console) */
+window.mf = {
+  showMemeForMood: (m)=> showMemeForMood(m,15000),
+  showSongForMood: (m)=> showSongPopupForMood(m,15000),
+  primeMemes: primeMemeQueue
+};
+</script>
+</body>
+</html>
